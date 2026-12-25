@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Line2 } from "three/addons/lines/Line2.js";
+import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { vms, type Vm, type VmId } from "../lib/vms";
 
 export type Quad = [number, number][];
@@ -23,24 +25,23 @@ const U = 0.4445;
 const FACE_W = 4.826;
 const OUT_W = FACE_W + 0.62;
 const DEPTH = 3.4;
-const TOTAL_U = 14;
+const TOTAL_U = 11;
 const PLINTH = 0.3;
 const OPEN_BOTTOM = PLINTH + 0.16;
 const OPEN_TOP = OPEN_BOTTOM + TOTAL_U * U;
 const HEIGHT = OPEN_TOP + 0.28;
 const FRAME_Z = DEPTH / 2;
 const FACE_Z = FRAME_Z - 0.03;
+// Faces are drawn in these units whatever size the texture is.
 const TEX_W = 2048;
 const EAR = 96;
 
-type Kind = "server" | "patch" | "switch" | "brush" | "gap" | "ups";
+type Kind = "server" | "patch" | "switch" | "brush";
 const units: { kind: Kind; u: number; vm?: Vm }[] = [
   { kind: "patch", u: 1 },
   { kind: "switch", u: 1 },
   { kind: "brush", u: 1 },
   ...vms.map((vm) => ({ kind: "server" as const, u: 2, vm })),
-  { kind: "gap", u: 1 },
-  { kind: "ups", u: 2 },
 ];
 
 type Led = { mesh: THREE.Object3D; seed: number; rate: number };
@@ -50,13 +51,13 @@ type Server = {
   baseZ: number;
   slide: number;
   corners: THREE.Vector3[];
-  outline: THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  frame: Line2;
   face: THREE.MeshStandardMaterial;
   power: THREE.Sprite;
   activity: Led[];
   bootAt: number;
   fade: number;
-  shell: THREE.MeshStandardMaterial[];
+  shell: THREE.Material[];
 };
 
 const css = (hex: number, alpha = 1) => `rgba(${(hex >> 16) & 255}, ${(hex >> 8) & 255}, ${hex & 255}, ${alpha})`;
@@ -70,23 +71,21 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
   renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
 
   const scene = new THREE.Scene();
-  scene.environmentIntensity = 0.55;
-  let envTarget: THREE.WebGLRenderTarget | null = null;
-
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x0a0a0a, 0.35));
-  const key = new THREE.DirectionalLight(0xfff1de, 2.1);
-  key.position.set(-5, 8, 8);
-  const front = new THREE.DirectionalLight(0xffffff, 0.55);
-  front.position.set(0, 2, 10);
-  const rim = new THREE.DirectionalLight(0x7cc4ff, 1.7);
-  rim.position.set(7, 5, -6);
-  const warm = new THREE.DirectionalLight(0xffb547, 0.6);
-  warm.position.set(-8, 1, -4);
-  scene.add(key, front, rim, warm);
-
+  // The metal reflects the hemisphere light's sky and floor, so no environment map has to be generated at start-up.
+  scene.add(new THREE.HemisphereLight(0xe6ecf5, 0x24201f, 2.2));
+  // The other lights turn with the rack, so they meet its edges the same way at every angle.
   const rack = new THREE.Group();
   scene.add(rack);
+  const key = new THREE.DirectionalLight(0xfff6ea, 3.6);
+  key.position.set(-4.2, 6.9, 5.9);
+  // One stands behind the side panel and one level with the front, so they catch the edges and leave the faces black.
+  const rim = new THREE.PointLight(0xa9d6ff, 90);
+  rim.position.set(7, 5.8, -8);
+  const warm = new THREE.PointLight(0xffb547, 600);
+  warm.position.set(-6.5, 5.6, 1.5);
+  rack.add(key, rim, warm);
+
   const textures: THREE.Texture[] = [];
   const track = <T extends THREE.Texture>(texture: T) => { textures.push(texture); return texture; };
   const canvasTexture = (source: HTMLCanvasElement) => {
@@ -95,12 +94,24 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return texture;
   };
+  // Phones get half-size textures; the drawing code keeps its full-size coordinates.
+  const texScale = canvas.clientWidth < 600 ? 0.5 : 1;
+  const surface = (w: number, h: number) => {
+    const source = document.createElement("canvas");
+    source.width = w * texScale;
+    source.height = Math.round(h * texScale);
+    const g = source.getContext("2d")!;
+    g.scale(texScale, source.height / h);
+    return g;
+  };
 
-  const powder = new THREE.MeshStandardMaterial({ color: 0x131317, metalness: 0.55, roughness: 0.42 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x19191e, metalness: 0.6, roughness: 0.36 });
-  const chassis = new THREE.MeshStandardMaterial({ color: 0x1b1b20, metalness: 0.7, roughness: 0.38 });
-  const aluminium = new THREE.MeshStandardMaterial({ color: 0xb4b5ba, metalness: 1, roughness: 0.3 });
-  const interior = new THREE.MeshStandardMaterial({ color: 0x070708, roughness: 0.9 });
+  const powder = new THREE.MeshStandardMaterial({ color: 0x2c2c32, metalness: 0.25, roughness: 0.5 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x303036, metalness: 0.3, roughness: 0.32 });
+  const chassis = new THREE.MeshStandardMaterial({ color: 0x2c2c32, metalness: 0.4, roughness: 0.42 });
+  const aluminium = new THREE.MeshStandardMaterial({ color: 0xc4c5ca, metalness: 0.9, roughness: 0.28 });
+  // No shadows are cast, so the inside of the cabinet is unlit; the edge lights would shine through the panels onto it.
+  const interior = new THREE.MeshBasicMaterial({ color: 0x0a0a0c, toneMapped: false });
+  const lid = new THREE.MeshBasicMaterial({ color: 0x1e1e23, toneMapped: false });
 
   // Glow sprite shared by every LED.
   const glowCanvas = document.createElement("canvas");
@@ -121,18 +132,15 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
   const dot = (color: number, radius: number) => new THREE.Mesh(new THREE.CircleGeometry(radius, 12), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
 
   // ---- Cabinet ----
-  const sideCanvas = document.createElement("canvas");
-  sideCanvas.width = 512;
-  sideCanvas.height = 1024;
-  const sideCtx = sideCanvas.getContext("2d")!;
-  sideCtx.fillStyle = "#16161a";
+  const sideCtx = surface(512, 1024);
+  sideCtx.fillStyle = "#404048";
   sideCtx.fillRect(0, 0, 512, 1024);
-  sideCtx.fillStyle = "#08080a";
+  sideCtx.fillStyle = "#0c0c0f";
   for (const y0 of [70, 860]) for (let row = 0; row < 4; row++) for (let col = 0; col < 9; col++) sideCtx.fillRect(48 + col * 48, y0 + row * 26, 30, 9);
-  const sideMat = new THREE.MeshStandardMaterial({ map: canvasTexture(sideCanvas), metalness: 0.55, roughness: 0.45 });
+  const sideMat = new THREE.MeshStandardMaterial({ map: canvasTexture(sideCtx.canvas), metalness: 0, roughness: 0.9 });
   const sideHeight = HEIGHT - PLINTH;
   [-1, 1].forEach((side) => {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.08, sideHeight, DEPTH), [sideMat, sideMat, powder, powder, powder, powder]);
+    const panel = new THREE.Mesh(new RoundedBoxGeometry(0.08, sideHeight, DEPTH, 2, 0.03), [side > 0 ? sideMat : interior, side > 0 ? interior : sideMat, powder, powder, powder, powder]);
     panel.position.set(side * (OUT_W / 2 - 0.04), PLINTH + sideHeight / 2, 0);
     rack.add(panel);
   });
@@ -150,33 +158,31 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
   // Front frame around the opening.
   const stile = OUT_W / 2 - FACE_W / 2 - 0.02;
   [-1, 1].forEach((side) => {
-    const post = new THREE.Mesh(new RoundedBoxGeometry(stile, sideHeight, 0.12, 2, 0.02), frameMat);
+    const inside = side > 0 ? 1 : 0;
+    const post = new THREE.Mesh(new RoundedBoxGeometry(stile, sideHeight, 0.12, 2, 0.035), Array.from({ length: 6 }, (_, face) => (face === inside ? interior : frameMat)));
     post.position.set(side * (OUT_W / 2 - stile / 2), PLINTH + sideHeight / 2, FRAME_Z);
     rack.add(post);
   });
-  const header = new THREE.Mesh(new RoundedBoxGeometry(OUT_W, HEIGHT - OPEN_TOP, 0.12, 2, 0.02), frameMat);
+  const header = new THREE.Mesh(new RoundedBoxGeometry(OUT_W, HEIGHT - OPEN_TOP, 0.12, 2, 0.035), frameMat);
   header.position.set(0, (HEIGHT + OPEN_TOP) / 2, FRAME_Z);
-  const sill = new THREE.Mesh(new RoundedBoxGeometry(OUT_W, OPEN_BOTTOM - PLINTH, 0.12, 2, 0.02), frameMat);
+  const sill = new THREE.Mesh(new RoundedBoxGeometry(OUT_W, OPEN_BOTTOM - PLINTH, 0.12, 2, 0.035), frameMat);
   sill.position.set(0, (OPEN_BOTTOM + PLINTH) / 2, FRAME_Z);
   rack.add(header, sill);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(OUT_W - 0.16, sideHeight), interior);
   back.position.set(0, PLINTH + sideHeight / 2, -DEPTH / 2 + 0.05);
   rack.add(back);
 
-  // Mounting rails with square holes and U numbers, visible in the empty slot.
-  const railCanvas = document.createElement("canvas");
-  railCanvas.width = 64;
-  railCanvas.height = 2048;
-  const railCtx = railCanvas.getContext("2d")!;
-  const perU = 2048 / TOTAL_U;
+  // Mounting rails with square holes and U numbers, visible behind a pulled-out server.
+  const perU = 146;
+  const railCtx = surface(64, TOTAL_U * perU);
   railCtx.fillStyle = "#1a1a1f";
-  railCtx.fillRect(0, 0, 64, 2048);
+  railCtx.fillRect(0, 0, 64, TOTAL_U * perU);
   railCtx.fillStyle = "#020203";
   for (let u = 0; u < TOTAL_U; u++) for (const f of [0.17, 0.5, 0.83]) railCtx.fillRect(34, u * perU + f * perU - 8, 16, 16);
   railCtx.fillStyle = "#5a5a62";
   railCtx.font = "600 18px ui-monospace, monospace";
   for (let u = 0; u < TOTAL_U; u++) railCtx.fillText(String(TOTAL_U - u), 4, u * perU + perU / 2 + 6);
-  const railTexture = canvasTexture(railCanvas);
+  const railTexture = canvasTexture(railCtx.canvas);
   [-1, 1].forEach((side) => {
     const rail = new THREE.Mesh(new THREE.PlaneGeometry(0.2, TOTAL_U * U), new THREE.MeshStandardMaterial({ map: railTexture, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide }));
     rail.position.set(side * (FACE_W / 2 - 0.12), (OPEN_BOTTOM + OPEN_TOP) / 2, FACE_Z - 0.075);
@@ -184,19 +190,11 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
     rack.add(rail);
   });
 
-  // Soft contact shadow.
-  const shadowCanvas = document.createElement("canvas");
-  shadowCanvas.width = shadowCanvas.height = 128;
-  const shadowCtx = shadowCanvas.getContext("2d")!;
-  const shadowGradient = shadowCtx.createRadialGradient(64, 64, 8, 64, 64, 64);
-  shadowGradient.addColorStop(0, "rgba(0,0,0,.85)");
-  shadowGradient.addColorStop(1, "rgba(0,0,0,0)");
-  shadowCtx.fillStyle = shadowGradient;
-  shadowCtx.fillRect(0, 0, 128, 128);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(OUT_W * 2, DEPTH * 2.2), new THREE.MeshBasicMaterial({ map: track(new THREE.CanvasTexture(shadowCanvas)), transparent: true, depthWrite: false }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.002;
-  rack.add(floor);
+  // Faint warm light pool on the floor, small enough to fade out before the canvas ends. Dithered, because so dark a gradient shows bands.
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(OUT_W * 1.2, DEPTH * 1.7), new THREE.MeshBasicMaterial({ map: glowTexture, color: 0xffb547, opacity: 0.4, transparent: true, depthWrite: false, dithering: true, toneMapped: false }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.002, 0.4);
+  rack.add(pool);
 
   const servers: Server[] = [];
   const ambientLeds: Led[] = [];
@@ -207,18 +205,14 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
 
   function panel(u: number) {
     const height = Math.round((TEX_W * u * U) / FACE_W);
-    const map = document.createElement("canvas");
-    const glowMap = document.createElement("canvas");
-    map.width = glowMap.width = TEX_W;
-    map.height = glowMap.height = height;
-    const g = map.getContext("2d")!;
-    const e = glowMap.getContext("2d")!;
+    const g = surface(TEX_W, height);
+    const e = surface(TEX_W, height);
     e.fillStyle = "#000";
     e.fillRect(0, 0, TEX_W, height);
     const metal = g.createLinearGradient(0, 0, 0, height);
-    metal.addColorStop(0, "#222228");
-    metal.addColorStop(0.5, "#18181c");
-    metal.addColorStop(1, "#111114");
+    metal.addColorStop(0, "#3a3a42");
+    metal.addColorStop(0.5, "#2b2b31");
+    metal.addColorStop(1, "#1e1e23");
     g.fillStyle = metal;
     g.fillRect(0, 0, TEX_W, height);
     g.globalAlpha = 0.045;
@@ -232,13 +226,13 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
     g.fillStyle = "rgba(0,0,0,.65)";
     g.fillRect(0, height - 3, TEX_W, 3);
     for (const x of [0, TEX_W - EAR]) {
-      g.fillStyle = "#26262c";
+      g.fillStyle = "#3c3c44";
       g.fillRect(x, 0, EAR, height);
       g.fillStyle = "rgba(0,0,0,.55)";
       g.fillRect(x === 0 ? EAR - 2 : x, 0, 2, height);
       for (let k = 0; k < u; k++) screw(g, x + EAR / 2, ((k + 0.5) * height) / u);
     }
-    return { map, glowMap, g, e, height };
+    return { g, e, height };
   }
 
   function screw(g: CanvasRenderingContext2D, x: number, y: number) {
@@ -303,8 +297,9 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
     g.translate(x, cy);
     g.rotate(-0.01);
     g.shadowColor = "rgba(0,0,0,.6)";
-    g.shadowBlur = 6;
-    g.shadowOffsetY = 3;
+    // Canvas shadows ignore the context's scale.
+    g.shadowBlur = 6 * texScale;
+    g.shadowOffsetY = 3 * texScale;
     g.fillStyle = "#ece6d6";
     g.fillRect(0, -height / 2, width, height);
     g.shadowColor = "transparent";
@@ -320,7 +315,7 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
 
   function faceMesh(u: number, map: HTMLCanvasElement, glowMap: HTMLCanvasElement, sides = chassis) {
     const faceHeight = u * U - 0.012;
-    const face = new THREE.MeshStandardMaterial({ map: canvasTexture(map), emissive: 0xffffff, emissiveMap: canvasTexture(glowMap), emissiveIntensity: 0, metalness: 0.45, roughness: 0.5 });
+    const face = new THREE.MeshStandardMaterial({ map: canvasTexture(map), emissive: 0xffffff, emissiveMap: canvasTexture(glowMap), emissiveIntensity: 0, metalness: 0.2, roughness: 0.5 });
     const plate = new THREE.Mesh(new THREE.BoxGeometry(FACE_W, faceHeight, 0.06), [sides, sides, sides, sides, face, sides]);
     return { plate, face, faceHeight };
   }
@@ -333,22 +328,25 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
     return mesh;
   }
 
-  function build() {
+  async function build() {
     let slot = OPEN_TOP;
-    units.forEach((unit, index) => {
+    for (const [index, unit] of units.entries()) {
+      // Drawing a face is slow on phones, so each one gets its own task.
+      await nextTask();
+      if (disposed) return;
       slot -= unit.u * U;
       const y = slot + (unit.u * U) / 2;
-      if (unit.kind === "gap") return;
       const group = new THREE.Group();
       group.position.set(0, y, FACE_Z - 0.03);
       rack.add(group);
-      const { map, glowMap, g, e, height } = panel(unit.u);
+      const { g, e, height } = panel(unit.u);
 
       if (unit.kind === "server" && unit.vm) {
         const vm = unit.vm;
-        honeycomb(g, 128, 30, 1170, height - 30);
-        tape(g, vm.label.toUpperCase(), 176, height / 2, 60);
-        const lx = 1232, ly = height / 2 - 64, lw = 430, lh = 128;
+        // PROJECTS, the longest label, ends at 1044.
+        honeycomb(g, 128, 30, 1262, height - 30);
+        tape(g, vm.label.toUpperCase(), 176, height / 2, 110);
+        const lx = 1314, ly = height / 2 - 64, lw = 348, lh = 128;
         g.fillStyle = "#050506";
         g.beginPath();
         g.roundRect(lx - 10, ly - 10, lw + 20, lh + 20, 12);
@@ -358,11 +356,10 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
         e.fillStyle = css(vm.hex, 0.08);
         e.fillRect(lx, ly, lw, lh);
         e.fillStyle = css(vm.hex);
-        e.font = `500 42px ${fontFace.mono}`;
-        e.fillText(`VM ${vm.vmid}`, lx + 28, ly + 58);
-        e.fillStyle = css(vm.hex, 0.7);
-        e.font = `400 26px ${fontFace.mono}`;
-        e.fillText(`${vm.id} · running`, lx + 28, ly + 102);
+        e.font = `500 64px ${fontFace.mono}`;
+        e.textAlign = "center";
+        e.textBaseline = "middle";
+        e.fillText(`VM ${vm.vmid}`, lx + lw / 2, height / 2 + 4);
         const px = 1734, py = height / 2;
         g.beginPath();
         g.arc(px, py, 36, 0, Math.PI * 2);
@@ -394,14 +391,17 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
         // Each server owns its materials so it can fade out on its own when its window opens.
         const ownChassis = chassis.clone();
         const ownMetal = aluminium.clone();
-        const { plate, face, faceHeight } = faceMesh(unit.u, map, glowMap, ownChassis);
-        const shell = [face, ownChassis, ownMetal];
+        const ownLid = lid.clone();
+        const { plate, face, faceHeight } = faceMesh(unit.u, g.canvas, e.canvas, ownChassis);
+        const shell = [face, ownChassis, ownMetal, ownLid];
         shell.forEach((material) => { material.transparent = true; });
         group.add(plate, handle(faceHeight, -1, ownMetal), handle(faceHeight, 1, ownMetal));
-        const body = new THREE.Mesh(new THREE.BoxGeometry(FACE_W - 0.52, faceHeight - 0.02, 2.7), ownChassis);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(FACE_W - 0.52, faceHeight - 0.02, 2.7), ownLid);
         body.position.z = -1.38;
         group.add(body);
         const power = glow(vm.hex, 0.42);
+        // The sprite faces the camera while the panel does not, so a depth test would cut it along the panel.
+        power.material.depthTest = false;
         power.position.copy(toLocal(px, py, height, faceHeight));
         power.position.z += 0.02;
         group.add(power);
@@ -411,24 +411,19 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
           group.add(led);
           return { mesh: led, seed: index * 7 + i * 3.1, rate: 11 + i * 4 };
         });
-        const outline = new THREE.LineLoop(
-          new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(-FACE_W / 2 - 0.02, faceHeight / 2 + 0.02, 0.035),
-            new THREE.Vector3(FACE_W / 2 + 0.02, faceHeight / 2 + 0.02, 0.035),
-            new THREE.Vector3(FACE_W / 2 + 0.02, -faceHeight / 2 - 0.02, 0.035),
-            new THREE.Vector3(-FACE_W / 2 - 0.02, -faceHeight / 2 - 0.02, 0.035),
-          ]),
-          new THREE.LineBasicMaterial({ color: vm.hex, transparent: true, opacity: 0, toneMapped: false }),
-        );
-        group.add(outline);
+        // Hover and focus frame. LineMaterial widths are CSS pixels, so it stays this wide at every canvas size.
+        const fx = FACE_W / 2 + 0.03, fy = faceHeight / 2 + 0.03;
+        const frame = new Line2(new LineGeometry(), new LineMaterial({ color: vm.hex, linewidth: 2.5, transparent: true, opacity: 0, toneMapped: false }));
+        frame.geometry.setPositions([-fx, fy, 0.05, fx, fy, 0.05, fx, -fy, 0.05, -fx, -fy, 0.05, -fx, fy, 0.05]);
+        group.add(frame);
         const corners = [
           new THREE.Vector3(-FACE_W / 2, faceHeight / 2, 0.03),
           new THREE.Vector3(FACE_W / 2, faceHeight / 2, 0.03),
           new THREE.Vector3(FACE_W / 2, -faceHeight / 2, 0.03),
           new THREE.Vector3(-FACE_W / 2, -faceHeight / 2, 0.03),
         ];
-        servers.push({ vm, group, baseZ: group.position.z, slide: 0, corners, outline, face, power, activity, bootAt: 0.25 + servers.length * 0.18, fade: 1, shell });
-        return;
+        servers.push({ vm, group, baseZ: group.position.z, slide: 0, corners, frame, face, power, activity, bootAt: 0.25 + servers.length * 0.18, fade: 1, shell });
+        continue;
       }
 
       if (unit.kind === "patch") {
@@ -466,48 +461,26 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
           g.fillStyle = x % 2 ? "#17171b" : "#0b0b0d";
           g.fillRect(x, 62, 2, height - 124);
         }
-      } else if (unit.kind === "ups") {
-        tape(g, "UPS", 150, height / 2, 40);
-        for (let k = 0; k < 9; k++) {
-          g.fillStyle = "#08080a";
-          g.fillRect(420, 46 + k * 32, 640, 14);
-        }
-        const lx = 1200, ly = height / 2 - 60;
-        g.fillStyle = "#0a0d10";
-        g.fillRect(lx, ly, 400, 120);
-        e.fillStyle = css(0x7cc4ff, 0.08);
-        e.fillRect(lx, ly, 400, 120);
-        e.fillStyle = css(0x7cc4ff);
-        e.font = `500 38px ${fontFace.mono}`;
-        e.fillText("ONLINE", lx + 28, ly + 54);
-        for (let k = 0; k < 4; k++) e.fillRect(lx + 28 + k * 40, ly + 78, 30, 18);
-        for (let k = 0; k < 3; k++) {
-          g.beginPath();
-          g.arc(1700 + k * 80, height / 2, 22, 0, Math.PI * 2);
-          g.fillStyle = "#0c0c0e";
-          g.fill();
-          g.strokeStyle = "#3a3a42";
-          g.lineWidth = 3;
-          g.stroke();
-        }
       }
 
-      const { plate, face, faceHeight } = faceMesh(unit.u, map, glowMap);
+      const { plate, face, faceHeight } = faceMesh(unit.u, g.canvas, e.canvas);
       face.emissiveIntensity = 1;
       group.add(plate);
       if (unit.kind !== "brush") group.add(handle(faceHeight, -1), handle(faceHeight, 1));
-    });
+    }
   }
 
-  // ---- Framing: the rack stays at one fixed angle; only the camera distance adapts ----
-  const target = new THREE.Vector3(0, HEIGHT / 2, 0);
+  // ---- Framing: the rack stays at one fixed angle; only the camera's distance and aim adapt ----
+  const target = new THREE.Vector3();
   const elevation = 0.17;
   const toCamera = new THREE.Vector3(0, Math.sin(elevation), Math.cos(elevation));
   const right = new THREE.Vector3(1, 0, 0);
   const up = new THREE.Vector3(0, Math.cos(elevation), -Math.sin(elevation));
-  const bounds = [-1, 1].flatMap((x) => [0, HEIGHT].flatMap((y) => [-DEPTH / 2, FACE_Z + 0.35].map((z) => new THREE.Vector3(x * OUT_W / 2, y, z))));
-  // Leave room for a server pulled all the way out.
-  bounds.push(new THREE.Vector3(-FACE_W / 2, OPEN_TOP - 3 * U, FACE_Z + 1.5), new THREE.Vector3(FACE_W / 2, OPEN_BOTTOM + 3 * U, FACE_Z + 1.5));
+  const bounds = [-1, 1].flatMap((x) => [
+    ...[0, HEIGHT + 0.09].flatMap((y) => [-DEPTH / 2, FACE_Z + 0.35].map((z) => new THREE.Vector3(x * OUT_W / 2, y, z))),
+    // Leave room for a server pulled all the way out.
+    ...[OPEN_BOTTOM, OPEN_TOP - 3 * U].map((y) => new THREE.Vector3(x * FACE_W / 2, y, FACE_Z + 1.5)),
+  ]);
   let width = 1, height = 1;
   const corner = new THREE.Vector3();
 
@@ -521,12 +494,18 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
     rack.updateMatrixWorld(true);
     const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.94;
     const tanX = tanY * camera.aspect;
-    let distance = 0;
+    // How far back each side of the view needs the camera to be. Aiming at the middle of opposite sides brings it closest.
+    let toLeft = -Infinity, toRight = -Infinity, toBottom = -Infinity, toTop = -Infinity;
     for (const point of bounds) {
-      corner.copy(point).applyMatrix4(rack.matrixWorld).sub(target);
-      const along = corner.dot(toCamera);
-      distance = Math.max(distance, along + Math.abs(corner.dot(right)) / tanX, along + Math.abs(corner.dot(up)) / tanY);
+      corner.copy(point).applyMatrix4(rack.matrixWorld);
+      const along = corner.dot(toCamera), x = corner.dot(right) / tanX, y = corner.dot(up) / tanY;
+      toLeft = Math.max(toLeft, along - x);
+      toRight = Math.max(toRight, along + x);
+      toBottom = Math.max(toBottom, along - y);
+      toTop = Math.max(toTop, along + y);
     }
+    const distance = Math.max(toLeft + toRight, toBottom + toTop) / 2;
+    target.set(0, 0, 0).addScaledVector(right, ((toRight - toLeft) / 2) * tanX).addScaledVector(up, ((toTop - toBottom) / 2) * tanY);
     camera.position.copy(target).addScaledVector(toCamera, distance);
     camera.lookAt(target);
     camera.far = distance + 30;
@@ -590,7 +569,7 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
       server.shell.forEach((material) => { material.opacity = server.fade; });
       server.face.emissiveIntensity = lit * (0.85 + focus * 0.5);
       server.power.material.opacity = lit * (0.7 + focus * 0.3) * server.fade;
-      server.outline.material.opacity = (server.vm.id === hover || opening ? focus : 0) * server.fade;
+      server.frame.material.opacity = (server.vm.id === hover || opening ? focus : 0) * server.fade;
       for (const led of server.activity) blink = setVisible(led, lit > 0 && server.fade > 0.5 && (paused || Math.sin(blinkClock * led.rate + led.seed) > -0.2 || Math.sin(blinkClock * 3.1 + led.seed) > 0.7)) || blink;
     }
     if (nudge > 0 && clock < nudge + 1) moving = true;
@@ -619,16 +598,7 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
     document.fonts.load(`500 42px ${fontFace.mono}`),
   ]).catch(() => undefined)
     // Each start-up step gets its own task so none blocks input for long.
-    .then(nextTask)
-    .then(() => {
-      if (disposed) return;
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04, 0.1, 100, { size: 128 });
-      pmrem.dispose();
-      scene.environment = envTarget.texture;
-    })
-    .then(nextTask)
-    .then(() => { if (!disposed) build(); })
+    .then(build)
     .then(nextTask)
     // Compile shaders off the main thread where the driver allows it, instead of stalling the first frame.
     .then(() => (disposed ? undefined : renderer.compileAsync(scene, camera).catch(() => undefined)))
@@ -660,7 +630,6 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
         (Array.isArray(material) ? material : material ? [material] : []).forEach((item) => item.dispose());
       });
       textures.forEach((texture) => texture.dispose());
-      envTarget?.dispose();
       renderer.dispose();
     },
   };

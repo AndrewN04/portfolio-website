@@ -49,7 +49,7 @@ export function ParticleWord({ word, words, paused, suspended }: { word: string;
   return (
     <>
       <canvas ref={canvasRef} className="particle-canvas" aria-hidden="true" />
-      <div ref={slotRef} className="role-slot" data-live={live} aria-hidden="true" onPointerDown={() => handleRef.current?.scatter(1.2)}>
+      <div ref={slotRef} className="role-slot" data-live={live} data-paused={paused} aria-hidden="true" onPointerDown={() => handleRef.current?.scatter(1.2)}>
         <span className="role-text">{word}</span>
       </div>
     </>

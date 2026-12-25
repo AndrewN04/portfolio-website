@@ -15,7 +15,8 @@ export function Rack() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handleRef = useRef<RackHandle | null>(null);
-  const [mode, setMode] = useState<"pending" | "3d" | "flat">("pending");
+  // "swap" is the short cross-fade from the flat rack, which shows while the 3D one loads, to the canvas.
+  const [mode, setMode] = useState<"pending" | "swap" | "3d" | "flat">("pending");
   const [hover, setHover] = useState<VmId | null>(null);
   const open = useVmRoute();
   const paused = useMotionPaused();
@@ -25,6 +26,7 @@ export function Rack() {
     const stage = stageRef.current;
     if (!canvas || !stage) return;
     let disposed = false;
+    let swap = 0;
     const fallback = window.setTimeout(() => setMode((current) => (current === "pending" ? "flat" : current)), 8000);
     const place = (quads: Record<VmId, Quad>) => {
       for (const vm of vms) {
@@ -50,7 +52,11 @@ export function Rack() {
           monoFont: fonts.getPropertyValue("--font-mono"),
           paused: getMotionPaused(),
           onLayout: place,
-          onReady: () => { if (!disposed) setMode("3d"); },
+          onReady: () => {
+            if (disposed) return;
+            setMode("swap");
+            swap = window.setTimeout(() => setMode("3d"), 350);
+          },
         });
       } catch {
         setMode("flat");
@@ -59,6 +65,7 @@ export function Rack() {
     return () => {
       disposed = true;
       window.clearTimeout(fallback);
+      window.clearTimeout(swap);
       handleRef.current?.dispose();
       handleRef.current = null;
     };

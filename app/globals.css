@@ -96,7 +96,9 @@ a { text-underline-offset: 0.2em; }
 
 .role-slot {
   position: relative;
-  height: clamp(58px, 10.5vw, 150px);
+  /* Shorter than the name below it, so the name leads the screen. */
+  height: clamp(54px, 6.8vw, 98px);
+  overflow-x: clip;
   container-type: size;
   font-family: var(--font-display), system-ui, sans-serif;
   cursor: crosshair;
@@ -117,6 +119,8 @@ a { text-underline-offset: 0.2em; }
   transition: opacity 0.9s var(--ease-out);
 }
 .role-slot[data-live="true"] .role-text { opacity: 0; }
+/* Without WebGL this text is what shows, so Pause motion has to hold its gradient too. */
+.role-slot[data-paused="true"] .role-text { animation-play-state: paused; }
 
 .desk-name {
   font-size: clamp(2.1rem, 6.4vw, 6rem);
@@ -132,6 +136,7 @@ a { text-underline-offset: 0.2em; }
   line-height: 1.55;
   color: var(--text-muted);
 }
+.desk-cta { align-self: flex-start; margin-top: 4px; }
 
 @media (min-width: 900px) {
   .desk-main {
@@ -142,9 +147,12 @@ a { text-underline-offset: 0.2em; }
     padding-block: 20px;
   }
   .desk-intro { gap: 0.9rem; padding-bottom: 6vh; }
+  .desk-line { margin-top: 12px; }
+  .desk-cta { margin-top: 10px; }
 }
 @media (max-width: 899px) and (max-height: 700px) {
-  .desk-line { display: none; }
+  /* Two classes, so it outranks .btn's display further down. */
+  .desk-line, .desk-intro .desk-cta { display: none; }
 }
 
 /* ---------- navigation ---------- */
@@ -190,9 +198,9 @@ a { text-underline-offset: 0.2em; }
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 1s var(--ease-out);
+  transition: opacity 0.35s var(--ease-out);
 }
-.rack[data-mode="3d"] .rack-canvas { opacity: 1; }
+.rack[data-mode="swap"] .rack-canvas, .rack[data-mode="3d"] .rack-canvas { opacity: 1; }
 .rack-units { list-style: none; margin: 0; padding: 0; }
 
 /* With WebGL the links sit exactly over each server face; the scene draws hover and focus. */
@@ -208,7 +216,7 @@ a { text-underline-offset: 0.2em; }
 .rack[data-mode="3d"] .server-link > span { opacity: 0; }
 .rack[data-mode="3d"] .server-link:focus-visible { outline: none; }
 
-/* Without WebGL (or while it loads) the same links form a flat rack. */
+/* Without WebGL, and while it loads, the same links form a flat rack; it fades out as the canvas fades in. */
 .rack:not([data-mode="3d"]) .rack-units {
   position: absolute;
   inset: 6% max(0px, calc(50% - 15rem));
@@ -220,10 +228,9 @@ a { text-underline-offset: 0.2em; }
   border: 1px solid var(--edge-strong);
   border-radius: 8px;
   background: linear-gradient(#16161a, #0b0b0d);
-  transition: opacity 0.4s var(--ease-out);
+  transition: opacity 0.35s var(--ease-out);
 }
-.rack[data-mode="pending"] .rack-units { opacity: 0; }
-.rack[data-mode="pending"] .rack-units:focus-within { opacity: 1; }
+.rack[data-mode="swap"] .rack-units { opacity: 0; pointer-events: none; }
 .rack:not([data-mode="3d"]) .server-link {
   display: grid;
   min-height: 56px;
@@ -267,8 +274,8 @@ a { text-underline-offset: 0.2em; }
   justify-content: center;
   gap: 8px;
   font-family: var(--mono);
-  font-size: 12px;
-  color: var(--text-dim);
+  font-size: 14px;
+  color: var(--text-muted);
 }
 .rack-hint b { color: var(--text); font-weight: 600; }
 .hint-touch { display: none; }
@@ -390,7 +397,8 @@ a { text-underline-offset: 0.2em; }
   transition: color 0.2s, border-color 0.2s;
 }
 .vm-close:hover { color: var(--text); border-color: var(--z2); }
-.vm-close kbd { padding: 1px 5px; border: 1px solid var(--edge-strong); border-radius: 3px; font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+.vm-close-x { display: none; }
+.vm-close kbd { padding: 1px 5px; border: 1px solid var(--edge-strong); border-radius: 3px; font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
 /* Trim the text boxes to cap height so the label and key centre on the icon instead of sitting high. */
 @supports (text-box: trim-both cap alphabetic) {
   .vm-close span, .vm-close kbd { text-box: trim-both cap alphabetic; }
@@ -398,7 +406,6 @@ a { text-underline-offset: 0.2em; }
 }
 
 .vm-layout { display: grid; min-height: 0; flex: 1; grid-template-columns: 212px minmax(0, 1fr); }
-.vm-close-x { display: none; }
 .vm-tree { overflow: auto; padding: 14px 10px; border-right: 1px solid var(--edge); background: var(--plane-sunk); }
 .vm-node { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
 .vm-tree ul { list-style: none; margin: 4px 0 0 17px; padding: 0 0 0 10px; border-left: 1px solid var(--edge); }
@@ -440,6 +447,9 @@ a { text-underline-offset: 0.2em; }
 @media (max-width: 520px) {
   .vm-title-state { display: none; }
   .vm-close { width: 44px; height: 44px; justify-content: center; padding: 0; }
+  /* Icon only at this width, and a cross reads as "close" where a power symbol alone does not. */
+  .vm-close-power { display: none; }
+  .vm-close-x { display: block; }
   .vm-close span, .vm-close kbd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 380px) { .vm-tree-dot { display: none; } }
@@ -448,9 +458,6 @@ a { text-underline-offset: 0.2em; }
 .vm-heading {
   margin-bottom: 18px;
   font-size: clamp(2rem, 4.2vw, 3.4rem);
-  /* Icon only at this width, and a cross reads as "close" where a power symbol alone does not. */
-  .vm-close-power { display: none; }
-  .vm-close-x { display: block; }
   font-weight: 800;
   font-variation-settings: "wdth" 125;
   letter-spacing: -0.035em;
@@ -550,6 +557,9 @@ a { text-underline-offset: 0.2em; }
 .hw-row { display: grid; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--edge); }
 .hw-key h3 { font-size: 17px; font-weight: 700; }
 .hw-key p { margin-top: 2px; font-size: 11px; color: var(--text-dim); }
+/* Forty brand colours at once drown the labels; each icon takes its colour when pointed at. */
+.hw-table .chip img { filter: grayscale(1); opacity: 0.75; transition: filter 0.2s, opacity 0.2s; }
+.hw-table .chip:hover img { filter: none; opacity: 1; }
 @media (min-width: 900px) { .hw-row { grid-template-columns: 11rem minmax(0, 1fr); gap: 24px; } }
 
 /* projects */
@@ -558,9 +568,6 @@ a { text-underline-offset: 0.2em; }
 .guest {
   display: grid;
   min-height: 52px;
-/* Forty brand colours at once drown the labels; each icon takes its colour when pointed at. */
-.hw-table .chip img { filter: grayscale(1); opacity: 0.75; transition: filter 0.2s, opacity 0.2s; }
-.hw-table .chip:hover img { filter: none; opacity: 1; }
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
@@ -622,6 +629,8 @@ a { text-underline-offset: 0.2em; }
     box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.9);
   }
   .guests[data-menu="open"] .guest-list { display: flex; }
+  /* The menu button above already shows the count. */
+  .guest-pager .mono { display: none; }
   .guest-meta { color: var(--text-muted); }
 }
 
@@ -630,8 +639,6 @@ a { text-underline-offset: 0.2em; }
 .contact-lede { margin-bottom: 10px; font-size: clamp(1.4rem, 2.4vw, 2rem); font-weight: 800; font-variation-settings: "wdth" 118; letter-spacing: -0.02em; line-height: 1.15; }
 .contact-grid .social-links { margin-top: 18px; gap: 16px; }
 .contact-form { display: flex; flex-direction: column; gap: 16px; padding: clamp(16px, 2.4vw, 24px); border: 1px solid var(--edge); border-radius: 10px; background: var(--plane-sunk); }
-  /* The menu button above already shows the count. */
-  .guest-pager .mono { display: none; }
 .form-pair { display: grid; gap: 16px; }
 .form-field label { display: flex; min-height: 28px; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.9rem; font-weight: 600; }
 .form-field label svg { color: var(--z3); }
@@ -658,6 +665,7 @@ a { text-underline-offset: 0.2em; }
 .form-status:empty { margin-top: -16px; }
 .form-ok { color: var(--z3); }
 .form-error { color: var(--z2); }
+.form-error a { text-decoration: underline; }
 .form-note { font-size: 13px; color: var(--text-muted); }
 .form-honeypot { display: none; }
 @media (min-width: 640px) { .form-pair { grid-template-columns: 1fr 1fr; } }
@@ -666,7 +674,6 @@ a { text-underline-offset: 0.2em; }
 .skip-link {
   position: fixed;
   top: 0.75rem;
-.form-error a { text-decoration: underline; }
   left: 0.75rem;
   z-index: 100;
   padding: 0.75rem 1rem;
@@ -677,6 +684,13 @@ a { text-underline-offset: 0.2em; }
   transform: translateY(-160%);
 }
 .skip-link:focus { transform: translateY(0); }
+
+/* Touch targets: 44px on coarse pointers. Last, so it wins over the sizes set above. */
+@media (pointer: coarse) {
+  .status-toggle, .vm-close, .vm-tree a, .btn-quiet { min-height: 44px; }
+  .social-link { min-width: 44px; min-height: 44px; }
+  .icon-btn { width: 44px; height: 44px; }
+}
 
 @keyframes role-gradient { from { background-position: 0 0; } to { background-position: -18ch 0; } }
 
