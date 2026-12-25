@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: process.cwd() },
   devIndicators: false,
   agentRules: false,
+  // Stops the CLI from writing an AGENTS.md of upgrade reminders into the repository.
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {
