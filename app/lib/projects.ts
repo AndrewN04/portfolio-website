@@ -28,6 +28,21 @@ export type Project = {
 
 export const projects: Project[] = [
     {
+        title: "A04 Agent",
+        description:
+            "IT support copilot prototype with conversation history and structured troubleshooting. Its preview uses sample answers; live knowledge retrieval and Gemini integration remain in progress.",
+        link: "",
+        tech: ["nextjs", "typescript", "supabase"],
+        status: "In development",
+    },
+    {
+        title: "Proxmox Homelab: Media Automation + Game Server",
+        description:
+            "Homelab on Proxmox with isolated VMs for NAS/media, infrastructure, and gaming. Services include Jellyfin, the *arr stack, RomM, and Crafty/Minecraft, with WireGuard remote access.",
+        link: "https://github.com/AndrewN04/proxmox-homelab",
+        tech: ["docker", "linux"],
+    },
+    {
         title: "TMDB Chart",
         description:
             "Movie discovery app with smart search and personalized watchlists. Built with Next.js and Supabase for real-time data synchronization.",
@@ -61,20 +76,5 @@ export const projects: Project[] = [
             "Real-time skeletal tracking with TensorFlow pose estimation. Uses OpenCV for video processing and TensorFlow for accurate pose keypoint detection.",
         link: "https://github.com/AndrewN04/human-pos-detection",
         tech: ["python", "opencv", "tensorflow"],
-    },
-    {
-        title: "Proxmox Homelab: Media Automation + Game Server",
-        description:
-            "Homelab on Proxmox with isolated VMs for NAS/media, infrastructure, and gaming. Services include Jellyfin, the *arr stack, RomM, and Crafty/Minecraft, with WireGuard remote access.",
-        link: "https://github.com/AndrewN04/proxmox-homelab",
-        tech: ["docker", "linux"],
-    },
-    {
-        title: "A04 Agent",
-        description:
-            "IT support copilot prototype with conversation history and structured troubleshooting. Its preview uses sample answers; live knowledge retrieval and Gemini integration remain in progress.",
-        link: "",
-        tech: ["nextjs", "typescript", "supabase"],
-        status: "In development",
     },
 ];

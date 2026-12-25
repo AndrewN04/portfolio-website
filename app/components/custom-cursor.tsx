@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion, useMotionValue, useSpring } from "framer-motion";
+import { useEffect, useRef } from "react";
 import { useTouchDevice } from "../lib/hooks/use-touch-device";
 import { useMotionPaused } from "../lib/motion-pref";
 import { useVmRoute } from "../lib/hooks/use-vm-route";
 
 export function CustomCursor() {
-  const [isVisible, setIsVisible] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   const isTouchDevice = useTouchDevice();
   // Follows the site's Pause motion toggle like the rest of the motion (owner's call).
   const paused = useMotionPaused();
@@ -15,60 +14,35 @@ export function CustomCursor() {
   const windowOpen = useVmRoute() !== null;
   const off = isTouchDevice || paused;
 
-  // Use motion values for instant tracking (no React re-renders)
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-
-  // Spring for smooth but fast following
-  const springConfig = { damping: 25, stiffness: 400, mass: 0.5 };
-  const cursorX = useSpring(mouseX, springConfig);
-  const cursorY = useSpring(mouseY, springConfig);
-
   useEffect(() => {
-    if (off) return;
+    const cursor = ref.current;
+    if (off || !cursor) return;
 
     const controller = new AbortController();
     const { signal } = controller;
 
-    const updatePosition = (e: MouseEvent) => {
-      mouseX.set(e.clientX);
-      mouseY.set(e.clientY);
-      setIsVisible(true);
+    const updatePosition = (event: PointerEvent) => {
+      cursor.style.translate = `${event.clientX}px ${event.clientY}px`;
+      // Servers have their own hover cue, and the diamond would cover their labels.
+      const visible = !(event.target instanceof Element && event.target.closest(".server-link"));
+      // Flush the jump made while hidden, so the cursor fades in where the pointer is instead of sliding there.
+      if (visible && cursor.dataset.visible !== "true") void cursor.offsetWidth;
+      cursor.dataset.visible = String(visible);
     };
 
-    const handleMouseLeave = () => setIsVisible(false);
-    const handleMouseEnter = () => setIsVisible(true);
-
-    window.addEventListener("mousemove", updatePosition, {
-      passive: true,
-      signal,
-    });
-    document.addEventListener("mouseleave", handleMouseLeave, { signal });
-    document.addEventListener("mouseenter", handleMouseEnter, { signal });
+    window.addEventListener("pointermove", updatePosition, { passive: true, signal });
+    document.addEventListener("mouseleave", () => { cursor.dataset.visible = "false"; }, { signal });
 
     return () => controller.abort();
-  }, [mouseX, mouseY, off]);
+  }, [off]);
 
   // Don't render on touch devices or while motion is paused
   if (off) return null;
 
   return (
-    <motion.div
-      className="fixed pointer-events-none z-[9999]"
-      style={{
-        x: cursorX,
-        y: cursorY,
-        translateX: "-50%",
-        translateY: "-50%",
-      }}
-      animate={{
-        opacity: isVisible && !windowOpen ? 1 : 0,
-      }}
-      transition={{ opacity: { duration: 0.15 } }}
-      aria-hidden="true"
-    >
+    <div ref={ref} className="cursor" data-visible="false" data-window={windowOpen} aria-hidden="true">
       {/* Hollow diamond cursor */}
-      <div className="w-5 h-5 rotate-45 rounded-[2px] border-[1.5px] border-[var(--z1)]" />
-    </motion.div>
+      <div />
+    </div>
   );
 }

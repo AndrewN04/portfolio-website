@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { vms } from "../lib/vms";
 import { useVmRoute } from "../lib/hooks/use-vm-route";
 import { setMotionPaused, useMotionPaused } from "../lib/motion-pref";
@@ -19,7 +19,7 @@ export function StatusBar() {
       </p>
       <div className="status-end">
         <button type="button" className="status-toggle" aria-pressed={paused} onClick={() => setMotionPaused(!paused)}>
-          <Pause size={14} aria-hidden="true" />
+          {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
           <span>Pause motion</span>
         </button>
         <SocialLinks size={18} />

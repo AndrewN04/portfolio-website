@@ -1,6 +1,6 @@
 # a04.dev
 
-Andrew Nguyen's portfolio. Built with Next.js, TypeScript, Tailwind CSS, three.js, Lucide icons, and Framer Motion.
+Andrew Nguyen's portfolio. Built with Next.js, TypeScript, Tailwind CSS, three.js, and Lucide icons.
 
 The site is one screen: a 3D server rack whose four servers open About, Skills, Projects, and Contact as windows, with particles spelling out the current role. Without WebGL the rack falls back to plain links.
 
@@ -31,6 +31,6 @@ npx tsc --noEmit
 npm run build
 ```
 
-Both tests, lint, and types pass. The build passed before the final wheel-navigation change, which passed lint and type checks. Desktop and mobile navigation, layout, and animations were checked. Live contact-form delivery was not tested.
+Tests, lint, types, and the build pass. Layout, keyboard use, and the window flows were checked in Chrome at desktop and phone sizes. Safari, a screen reader, and live contact-form delivery were not tested.
 
 The public site is [a04.dev](https://a04.dev/). Local changes do not publish themselves.

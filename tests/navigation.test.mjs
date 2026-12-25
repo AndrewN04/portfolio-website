@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getIsTouchDevice } from '../app/lib/utils.ts';
+import { getIsTouchDevice, swipeStep } from '../app/lib/utils.ts';
 import { vmFromHash, vms } from '../app/lib/vms.ts';
 
 test('the URL hash picks the matching VM window', () => {
@@ -14,4 +14,12 @@ test('the URL hash picks the matching VM window', () => {
 
 test('touch detection is safe during server rendering', () => {
   assert.equal(getIsTouchDevice(), true);
+});
+
+test('a swipe changes the project only when it is long and mostly horizontal', () => {
+  assert.equal(swipeStep(-80, 10), 1);
+  assert.equal(swipeStep(80, -10), -1);
+  assert.equal(swipeStep(-49, 0), 0);
+  assert.equal(swipeStep(-80, 120), 0);
+  assert.equal(swipeStep(0, 0), 0);
 });

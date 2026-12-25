@@ -18,9 +18,12 @@ export type ParticleHandle = {
 
 const FOV = 40;
 const DISTANCE = 16;
+const MAX_COUNT = 6500;
+// The dots, their drift and their depth were tuned on a word this tall; sample() scales them to the size it has now.
+const TUNED_FONT = 116;
 
 export function createParticles(canvas: HTMLCanvasElement, options: ParticleOptions): ParticleHandle {
-  const count = window.innerWidth < 768 ? 3600 : 6500;
+  const count = window.innerWidth < 768 ? 3600 : MAX_COUNT;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
@@ -49,9 +52,9 @@ export function createParticles(canvas: HTMLCanvasElement, options: ParticleOpti
   const material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uTime: { value: 0 }, uRatio: { value: renderer.getPixelRatio() } },
+    uniforms: { uTime: { value: 0 }, uRatio: { value: renderer.getPixelRatio() }, uDot: { value: 1 }, uDrift: { value: 0 } },
     vertexShader: `
-      attribute float seed; uniform float uTime, uRatio; varying vec3 vColor; varying float vSeed;
+      attribute float seed; uniform float uTime, uRatio, uDot, uDrift; varying vec3 vColor; varying float vSeed;
       vec3 stop(float t) {
         vec3 c[6]; c[0]=vec3(1.,.57,.65); c[1]=vec3(.95,.78,.55); c[2]=vec3(.66,.84,.61); c[3]=vec3(.57,.85,.85); c[4]=vec3(.61,.71,.96); c[5]=vec3(.78,.64,.91);
         float x = fract(t) * 6.; int i = int(floor(x)); float f = fract(x);
@@ -61,11 +64,11 @@ export function createParticles(canvas: HTMLCanvasElement, options: ParticleOpti
       }
       void main() {
         // The idle drift lives here so the CPU physics can sleep once the word has formed.
-        vec3 drift = vec3(sin(uTime * 1.3 + seed * 40.), cos(uTime * 1.1 + seed * 30.), 0.) * .055;
+        vec3 drift = vec3(sin(uTime * 1.3 + seed * 40.), cos(uTime * 1.1 + seed * 30.), 0.) * uDrift;
         vec4 mv = modelViewMatrix * vec4(position + drift, 1.);
         vColor = stop(position.x * .045 - uTime * .125 + seed * .03);
         vSeed = seed;
-        gl_PointSize = (2. + seed * 2.4) * uRatio * (16. / -mv.z);
+        gl_PointSize = (2. + seed * 2.4) * uDot * uRatio * (16. / -mv.z);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -101,21 +104,36 @@ export function createParticles(canvas: HTMLCanvasElement, options: ParticleOpti
     ctx.font = `800 ${size}px ${options.font}`;
     ctx.fillText(word, 0, h / 2);
     const data = ctx.getImageData(0, 0, w, h).data;
-    const step = Math.max(2, Math.round(size / 42));
+    const step = Math.max(1, Math.round(size / 42));
     const points: number[] = [];
     for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) if (data[(y * w + x) * 4 + 3] > 128) points.push(x, y);
     if (!points.length) return;
     const unit = (halfHeight * 2) / height;
     const left = (rect.left - width / 2) * unit;
     const middle = -(rect.top + h / 2 - height / 2) * unit;
+    const scale = size / TUNED_FONT;
+    // Phones have fewer particles, so each is drawn larger to cover the word as well.
+    material.uniforms.uDot.value = scale * Math.sqrt(MAX_COUNT / count);
+    // Drift and depth blur small letters first, so they shrink faster than the word does.
+    const blur = scale * scale;
+    material.uniforms.uDrift.value = 4.25 * blur * unit;
     const pairs = points.length / 2;
     for (let i = 0; i < count; i++) {
       const p = (Math.floor((i / count) * pairs + seed[i] * 5) % pairs) * 2;
       target[i * 3] = left + points[p] * unit + (Math.random() - 0.5) * unit * step;
       target[i * 3 + 1] = middle - (points[p + 1] - h / 2) * unit + (Math.random() - 0.5) * unit * step;
-      target[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
+      target[i * 3 + 2] = (Math.random() - 0.5) * 0.5 * blur;
     }
     awake = true;
+    if (paused) settle();
+  }
+
+  // Physics does not run while motion is paused, so the particles go straight onto the word.
+  function settle() {
+    pos.set(target);
+    vel.fill(0);
+    geometry.attributes.position.needsUpdate = true;
+    needsFrame = true;
   }
 
   function scatter(strength: number) {
@@ -163,7 +181,8 @@ export function createParticles(canvas: HTMLCanvasElement, options: ParticleOpti
   renderer.setAnimationLoop((now) => {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (!compiled || suspended || (paused && !needsFrame)) return;
+    // Paused, the first frame waits for the word; before that the particles are still spread over the page.
+    if (!compiled || suspended || (paused && !(ready && needsFrame))) return;
     needsFrame = false;
     if (!paused) {
       time += dt;
@@ -208,9 +227,9 @@ export function createParticles(canvas: HTMLCanvasElement, options: ParticleOpti
       sample();
       needsFrame = true;
     },
-    setPaused(value) { paused = value; needsFrame = true; },
+    setPaused(value) { paused = value; if (value) settle(); needsFrame = true; },
     setSuspended(value) { suspended = value; needsFrame = true; },
-    scatter(strength) { scatter(strength); needsFrame = true; },
+    scatter(strength) { if (paused) return; scatter(strength); needsFrame = true; },
     dispose() {
       renderer.setAnimationLoop(null);
       observer.disconnect();
