@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
 import { projects, type TechKey } from "../lib/projects";
 import { skillsRegistry, type SkillKey } from "../lib/skills";
 import { useMotionPaused } from "../lib/motion-pref";
+import { swipeStep } from "../lib/utils";
 
 const extraLabels: Partial<Record<TechKey, string>> = { opencv: "OpenCV", tensorflow: "TensorFlow", sqlite: "SQLite", neon: "Neon" };
 const registered = (key: TechKey): key is TechKey & SkillKey => key in skillsRegistry;
@@ -23,7 +23,21 @@ export function ProjectsGrid() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const toggle = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLElement>(null);
+  const shown = useRef(index);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const project = projects[index];
+
+  // The new project slides in from the side it was picked from. Pause motion turns it off, not the OS setting (owner's call).
+  useEffect(() => {
+    if (shown.current === index) return;
+    shown.current = index;
+    if (paused) return;
+    detail.current?.animate(
+      [{ opacity: 0, transform: `translateX(${direction * 28}px)` }, { opacity: 1, transform: "none" }],
+      { duration: 350, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+    );
+  }, [index, direction, paused]);
 
   // Small screens show the list as a menu; closing it hands focus back to its button.
   const closeMenu = () => {
@@ -58,10 +72,6 @@ export function ProjectsGrid() {
     const target = (next + projects.length) % projects.length;
     setSelection((current) => ({ index: target, direction: next >= current.index ? 1 : -1 }));
     if (focus) tabs.current[target]?.focus();
-  };
-
-  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (Math.abs(info.offset.x) >= 50) select(index + (info.offset.x < 0 ? 1 : -1));
   };
 
   return (
@@ -129,40 +139,40 @@ export function ProjectsGrid() {
         </div>
 
         <div role="tabpanel" id="guest-panel" aria-labelledby={`guest-tab-${index}`} className="guest-panel">
-          <AnimatePresence mode="wait" initial={false} custom={direction}>
-            <motion.article
-              key={index}
-              initial={{ opacity: 0, x: direction * 28 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: direction * -28 }}
-              transition={{ duration: paused ? 0 : 0.35, ease: [0.16, 1, 0.3, 1] }}
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.08}
-              onDragEnd={handleDragEnd}
-              style={{ touchAction: "pan-y" }}
-              className="guest-detail"
-            >
-              <h3>{project.title}</h3>
-              <p className="guest-repo">
-                {project.link ? repoPath(project.link) : <span className="status-chip">{project.status ?? "Planned"}</span>}
-              </p>
-              <p className="guest-description">{project.description}</p>
-              <ul className="chips" aria-label="Built with">
-                {project.tech.map((key) => (
-                  <li key={key} className="chip">
-                    {registered(key) && <Image src={skillsRegistry[key].svg} alt="" width={16} height={16} />}
-                    <span>{registered(key) ? skillsRegistry[key].label : extraLabels[key] ?? key}</span>
-                  </li>
-                ))}
-              </ul>
-              {project.link && (
-                <a className="btn btn-primary" href={project.link} target="_blank" rel="noopener noreferrer" draggable={false}>
-                  Open repo <ArrowUpRight size={16} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              )}
-            </motion.article>
-          </AnimatePresence>
+          {/* Swipe is for touch only, so a mouse can still select the text. A vertical scroll cancels the pointer and changes nothing. */}
+          <article
+            ref={detail}
+            className="guest-detail"
+            onPointerDown={(event) => { swipeStart.current = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : null; }}
+            onPointerUp={(event) => {
+              const start = swipeStart.current;
+              swipeStart.current = null;
+              if (start) {
+                const step = swipeStep(event.clientX - start.x, event.clientY - start.y);
+                if (step) select(index + step);
+              }
+            }}
+            onPointerCancel={() => { swipeStart.current = null; }}
+          >
+            <h3>{project.title}</h3>
+            <p className="guest-repo">
+              {project.link ? repoPath(project.link) : <span className="status-chip">{project.status ?? "Planned"}</span>}
+            </p>
+            <p className="guest-description">{project.description}</p>
+            <ul className="chips" aria-label="Built with">
+              {project.tech.map((key) => (
+                <li key={key} className="chip">
+                  {registered(key) && <Image src={skillsRegistry[key].svg} alt="" width={16} height={16} />}
+                  <span>{registered(key) ? skillsRegistry[key].label : extraLabels[key] ?? key}</span>
+                </li>
+              ))}
+            </ul>
+            {project.link && (
+              <a className="btn btn-primary" href={project.link} target="_blank" rel="noopener noreferrer" draggable={false}>
+                Open repo <ArrowUpRight size={16} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            )}
+          </article>
           <div className="guest-pager">
             <button type="button" className="icon-btn" onClick={() => select(index - 1)} aria-label="Previous project"><ArrowLeft size={16} aria-hidden="true" /></button>
             <span className="mono" aria-hidden="true">{index + 1} / {projects.length}</span>

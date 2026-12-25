@@ -1,6 +1,6 @@
 # a04.dev
 
-Andrew Nguyen's portfolio. Built with Next.js, TypeScript, Tailwind CSS, three.js, Lucide icons, and Framer Motion.
+Andrew Nguyen's portfolio. Built with Next.js, TypeScript, Tailwind CSS, three.js, and Lucide icons.
 
 The site is one screen: a 3D server rack whose four servers open About, Skills, Projects, and Contact as windows, with particles spelling out the current role. Without WebGL the rack falls back to plain links.
 

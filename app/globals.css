@@ -46,6 +46,20 @@ a { text-underline-offset: 0.2em; }
 
 .mono { font-family: var(--mono); }
 
+/* Hollow diamond that trails the pointer; the component leaves it out on touch and while motion is paused. */
+.cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.cursor[data-visible="true"] { opacity: 1; transition: translate 0.09s ease-out, opacity 0.15s; }
+.cursor[data-window="true"] { opacity: 0; }
+.cursor > div { width: 20px; height: 20px; margin: -10px 0 0 -10px; rotate: 45deg; border: 1.5px solid var(--z1); border-radius: 2px; }
+
 /* ---------- desk: one screen, no page scroll ---------- */
 .particle-canvas {
   position: fixed;
@@ -518,7 +532,7 @@ a { text-underline-offset: 0.2em; }
 .about-facts .social-links { gap: 14px; }
 .wordmark { position: relative; margin-top: 32px; overflow: hidden; user-select: none; }
 .wordmark-text { font-size: clamp(3.2rem, 10vw, 7rem); font-weight: 800; font-variation-settings: "wdth" 125; letter-spacing: -0.04em; line-height: 0.9; color: #1d1d22; }
-.wordmark-lit { position: absolute; inset: 0; color: var(--text); }
+.wordmark-lit { position: absolute; inset: 0; color: var(--text); clip-path: circle(56px at var(--mx, -200px) var(--my, -200px)); }
 @media (min-width: 900px) { .about-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 48px; } }
 
 /* skills */
@@ -556,7 +570,7 @@ a { text-underline-offset: 0.2em; }
 .guest-meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); }
 .guest:hover .guest-meta, .guest[aria-selected="true"] .guest-meta { color: var(--text-muted); }
 .guest-panel { display: flex; min-height: 0; flex-direction: column; }
-.guest-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.guest-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; touch-action: pan-y; }
 .guest-detail h3 { font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 800; font-variation-settings: "wdth" 118; letter-spacing: -0.03em; line-height: 1.05; text-wrap: balance; }
 .guest-repo { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
 .guest-description { max-width: 60ch; color: var(--text-muted); line-height: 1.65; }

@@ -1,33 +1,31 @@
 "use client";
 
-import { useRef } from "react";
-import { motion, useMotionTemplate, useMotionValue } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { openVm } from "../lib/hooks/use-vm-route";
 import { useTouchDevice } from "../lib/hooks/use-touch-device";
 import { SocialLinks } from "./social-links";
 
+// Decorative: the pointer lights the wordmark through a circle. Touch has no pointer to follow, so it is left out there.
 function SpotlightWordmark() {
-  const ref = useRef<HTMLDivElement>(null);
   const isTouchDevice = useTouchDevice();
-  const x = useMotionValue(-200);
-  const y = useMotionValue(-200);
-  const clipPath = useMotionTemplate`circle(56px at ${x}px ${y}px)`;
+  if (isTouchDevice) return null;
 
   return (
     <div
-      ref={ref}
       className="wordmark"
+      aria-hidden="true"
       onPointerMove={(event) => {
-        const rect = ref.current?.getBoundingClientRect();
-        if (!rect) return;
-        x.set(event.clientX - rect.left);
-        y.set(event.clientY - rect.top);
+        const rect = event.currentTarget.getBoundingClientRect();
+        event.currentTarget.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+        event.currentTarget.style.setProperty("--my", `${event.clientY - rect.top}px`);
       }}
-      onPointerLeave={() => { x.set(-200); y.set(-200); }}
+      onPointerLeave={(event) => {
+        event.currentTarget.style.removeProperty("--mx");
+        event.currentTarget.style.removeProperty("--my");
+      }}
     >
       <p className="wordmark-text">a04.dev</p>
-      {!isTouchDevice && <motion.p style={{ clipPath }} aria-hidden="true" className="wordmark-text wordmark-lit">a04.dev</motion.p>}
+      <p className="wordmark-text wordmark-lit">a04.dev</p>
     </div>
   );
 }
