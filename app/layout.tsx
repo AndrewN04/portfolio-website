@@ -13,26 +13,25 @@ const martianMono = Martian_Mono({
   subsets: ["latin"],
 });
 
+const description = "Andrew Nguyen is a Full Stack Developer working on web development, AI, and IT projects.";
+
 export const metadata: Metadata = {
   title: "Andrew Nguyen · a04.dev",
-  description:
-    "Portfolio website for Andrew Nguyen, a software engineer and web developer crafting thoughtful, modern web experiences.",
+  description,
   metadataBase: new URL("https://a04.dev"),
   alternates: { canonical: "/" },
   openGraph: {
     title: "a04.dev",
-    description:
-      "Modern portfolio showcasing full-stack and front-end projects by Andrew Nguyen.",
+    description,
     url: "https://a04.dev",
     siteName: "Andrew Nguyen Portfolio",
     locale: "en_US",
     type: "website",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "a04.dev",
-    description:
-      "Modern portfolio showcasing full-stack and front-end projects by Andrew Nguyen.",
+    description,
   },
 };
 
