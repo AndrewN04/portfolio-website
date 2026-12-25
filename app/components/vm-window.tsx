@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Power, Server } from "lucide-react";
+import { Power, Server, X } from "lucide-react";
 import { vms, vmFromHash, type VmId } from "../lib/vms";
 import { closeVm, openVm, useShownVm, useVmRoute } from "../lib/hooks/use-vm-route";
 import { getMotionPaused } from "../lib/motion-pref";
@@ -39,6 +39,8 @@ export function VmWindow() {
       const show = () => {
         dialog.classList.remove("closing");
         dialog.showModal();
+        // A window closed while scrolled would otherwise reopen there, with its heading under the title bar.
+        body?.scrollTo({ top: 0 });
         dialog.querySelector<HTMLElement>(`#vm-heading-${route}`)?.focus();
         dialog.animate(
           reduce
@@ -91,7 +93,8 @@ export function VmWindow() {
           <span className="vm-status" aria-hidden="true" />
           <p className="vm-title"><span>VM {vm.vmid}</span><span className="vm-title-name">{vm.id}</span><span className="vm-title-state">running</span></p>
           <button type="button" className="vm-close" onClick={closeVm}>
-            <Power size={15} aria-hidden="true" />
+            <Power className="vm-close-power" size={15} aria-hidden="true" />
+            <X className="vm-close-x" size={18} aria-hidden="true" />
             <span>Shut down</span>
             <kbd aria-hidden="true">Esc</kbd>
           </button>

@@ -39,11 +39,17 @@ export function ContactSection() {
       <div className="contact-grid">
         <div>
           <p className="contact-lede">Open for opportunities.</p>
-          <p className="vm-lede">Ready for your message. Use the form to get in touch.</p>
+          <p className="vm-lede">Use the form, or find me on GitHub and LinkedIn.</p>
           <SocialLinks size={18} labels />
         </div>
 
-        <form aria-busy={status === "sending"} onSubmit={handleSubmit} className="contact-form">
+        <form
+          aria-busy={status === "sending"}
+          onSubmit={handleSubmit}
+          // Typing a new message clears "Message sent", so the button names its action again.
+          onInput={() => setStatus((current) => (current === "success" ? "idle" : current))}
+          className="contact-form"
+        >
           <div className="form-pair">
             <div className="form-field">
               <label htmlFor="contact-name"><User size={15} aria-hidden="true" /> Name</label>
@@ -66,11 +72,15 @@ export function ContactSection() {
             <button type="submit" disabled={status === "sending"} className="btn btn-primary">
               {status === "sending" ? "Sending…" : status === "success" ? "Message sent" : "Send message"}
             </button>
-            <span className="form-state" data-state={status} aria-hidden="true">{status === "sending" ? "running" : status === "success" ? "sent" : status === "error" ? "error" : "ready"}</span>
           </div>
           <div className="form-status" role="status" aria-live="polite" aria-atomic="true">
             {status === "success" && <p className="form-ok">Message sent. I&apos;ll get back to you shortly.</p>}
-            {status === "error" && <p className="form-error">The message could not be sent. Please try again.</p>}
+            {status === "error" && (
+              <p className="form-error">
+                The message could not be sent. Your text is still in the form. Try again, or message me on{" "}
+                <a href="https://www.linkedin.com/in/adn2004/" target="_blank" rel="noopener noreferrer">LinkedIn<span className="sr-only"> (opens in a new tab)</span></a>.
+              </p>
+            )}
           </div>
           <p className="form-note">Sent through Web3Forms and only used to reply to you.</p>
         </form>

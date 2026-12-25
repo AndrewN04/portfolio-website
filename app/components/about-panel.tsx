@@ -48,8 +48,6 @@ export function AboutPanel() {
           </div>
         </div>
         <dl className="about-facts">
-          <div><dt>Role</dt><dd>Full Stack Developer</dd></div>
-          <div><dt>Focus</dt><dd>Web development, AI, IT</dd></div>
           <div><dt>Building</dt><dd>A04 Agent <span className="status-chip">In development</span></dd></div>
           <div><dt>Status</dt><dd>Open for opportunities</dd></div>
           <div><dt>Elsewhere</dt><dd><SocialLinks size={18} labels /></dd></div>
