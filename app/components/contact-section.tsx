@@ -13,6 +13,7 @@ export function ContactSection() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (status === "sending") return;
     const form = event.currentTarget;
     setStatus("sending");
     try {
@@ -69,7 +70,8 @@ export function ContactSection() {
           {/* Web3Forms' honeypot: bots tick it and Web3Forms drops the submission. Hidden from people and assistive tech. */}
           <input type="checkbox" name="botcheck" className="form-honeypot" tabIndex={-1} autoComplete="off" aria-hidden="true" />
           <div className="form-actions">
-            <button type="submit" disabled={status === "sending"} className="btn btn-primary">
+            {/* aria-disabled, not disabled: a disabled button drops keyboard focus to the page. */}
+            <button type="submit" aria-disabled={status === "sending"} className="btn btn-primary">
               {status === "sending" ? "Sending…" : status === "success" ? "Message sent" : "Send message"}
             </button>
           </div>

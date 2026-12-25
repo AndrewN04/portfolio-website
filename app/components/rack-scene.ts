@@ -557,7 +557,7 @@ export function createRack(canvas: HTMLCanvasElement, options: RackOptions): Rac
       const fadeNext = paused ? fadeTarget : server.fade + Math.sign(fadeTarget - server.fade) * Math.min(Math.abs(fadeTarget - server.fade), dt / 0.18);
       if (fadeNext !== fadeTarget) moving = true;
       server.fade = fadeNext;
-      const out = opening ? PULLED : server.fade < 1 ? server.slide : server.vm.id === hover ? 0.32 : nudge > 0 && clock > nudge && clock < nudge + 0.55 && server === servers[0] ? 0.32 : 0;
+      const out = opening ? PULLED : server.fade < 1 ? server.slide : server.vm.id === hover ? 0.32 : nudge > 0 && !paused && clock > nudge && clock < nudge + 0.55 && server === servers[0] ? 0.32 : 0;
       const next = paused ? out : server.slide + (out - server.slide) * (1 - Math.exp(-dt * 11));
       if (Math.abs(next - out) < 0.002) server.slide = out;
       else { server.slide = next; moving = true; }

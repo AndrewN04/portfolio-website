@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { openVm } from "../lib/hooks/use-vm-route";
+import { openVmFromLink } from "../lib/hooks/use-vm-route";
 import { useTouchDevice } from "../lib/hooks/use-touch-device";
 import { SocialLinks } from "./social-links";
 
@@ -39,10 +39,10 @@ export function AboutPanel() {
           <p className="about-lede">I&apos;m Andrew Nguyen, a Full Stack Developer working on various web development, AI, and IT projects.</p>
           <p>Most of my work moves between Next.js apps, Python and AI tools, and the Proxmox homelab I run. I work on projects when I can; right now that&apos;s A04 Agent, an IT support copilot that&apos;s still in development.</p>
           <div className="about-actions">
-            <a href="#projects" className="btn btn-primary" onClick={(event) => { event.preventDefault(); openVm("projects"); }}>
+            <a href="#projects" className="btn btn-primary" onClick={(event) => openVmFromLink(event, "projects")}>
               See projects <ArrowRight size={16} aria-hidden="true" />
             </a>
-            <a href="#contact" className="btn" onClick={(event) => { event.preventDefault(); openVm("contact"); }}>
+            <a href="#contact" className="btn" onClick={(event) => openVmFromLink(event, "contact")}>
               Get in touch <ArrowRight size={16} aria-hidden="true" />
             </a>
           </div>

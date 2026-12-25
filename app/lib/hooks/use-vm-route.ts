@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type MouseEvent } from "react";
 import { vmFromHash, type VmId } from "../vms";
 
 const CHANGE = "vm-route";
@@ -42,6 +42,13 @@ export function openVm(id: VmId) {
     pushed = true;
   }
   window.dispatchEvent(new Event(CHANGE));
+}
+
+// For links to a window. Modified clicks stay with the browser, so Ctrl-click opens a new tab.
+export function openVmFromLink(event: MouseEvent, id: VmId) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  openVm(id);
 }
 
 export function closeVm() {

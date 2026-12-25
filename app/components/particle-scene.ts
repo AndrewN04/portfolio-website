@@ -229,7 +229,7 @@ export function createParticles(canvas: HTMLCanvasElement, options: ParticleOpti
     },
     setPaused(value) { paused = value; if (value) settle(); needsFrame = true; },
     setSuspended(value) { suspended = value; needsFrame = true; },
-    scatter(strength) { scatter(strength); needsFrame = true; },
+    scatter(strength) { if (paused) return; scatter(strength); needsFrame = true; },
     dispose() {
       renderer.setAnimationLoop(null);
       observer.disconnect();

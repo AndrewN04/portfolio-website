@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { ParticleWord } from "./particle-word";
 import { useMotionPaused } from "../lib/motion-pref";
-import { openVm, useVmRoute } from "../lib/hooks/use-vm-route";
+import { openVmFromLink, useVmRoute } from "../lib/hooks/use-vm-route";
 
 const words = ["A04", "Developer", "Designer", "Innovator"] as const;
 
@@ -29,7 +29,7 @@ export function HeroSection() {
       <h1 id="hero-name" className="desk-name">Andrew Nguyen</h1>
       <p className="sr-only">Developer, designer and innovator.</p>
       <p className="desk-line">Full Stack Developer working on web development, AI, and IT projects.</p>
-      <a href="#projects" className="btn desk-cta" onClick={(event) => { event.preventDefault(); openVm("projects"); }}>
+      <a href="#projects" className="btn desk-cta" onClick={(event) => openVmFromLink(event, "projects")}>
         See projects <ArrowRight size={16} aria-hidden="true" />
       </a>
     </section>

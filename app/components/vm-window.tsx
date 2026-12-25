@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Power, Server, X } from "lucide-react";
 import { vms, vmFromHash, type VmId } from "../lib/vms";
-import { closeVm, openVm, useShownVm, useVmRoute } from "../lib/hooks/use-vm-route";
+import { closeVm, openVmFromLink, useShownVm, useVmRoute } from "../lib/hooks/use-vm-route";
 import { getMotionPaused } from "../lib/motion-pref";
 import { AboutPanel } from "./about-panel";
 import { SkillsSection } from "./skills-section";
@@ -27,6 +27,8 @@ export function VmWindow() {
   const route = useVmRoute();
   const shown = useShownVm();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // A drag that starts in the window and ends on the backdrop also clicks the dialog; only a press on the backdrop closes.
+  const pressedBackdrop = useRef(false);
   const vm = vms.find((item) => item.id === shown) ?? vms[0];
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export function VmWindow() {
         if (!reduce) body?.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 380, delay: 140, easing: EASE_OUT, fill: "backwards" });
       };
       // Give the 3D server time to slide out and fade before the window appears.
-      if (reduce || !document.querySelector('.rack[data-mode="3d"]')) { show(); return; }
+      if (reduce || !document.querySelector('.rack[data-mode="3d"], .rack[data-mode="swap"]')) { show(); return; }
       const timer = window.setTimeout(show, PULL_AND_FADE_MS);
       return () => window.clearTimeout(timer);
     }
@@ -86,7 +88,8 @@ export function VmWindow() {
       style={{ "--accent": vm.accent } as React.CSSProperties}
       onCancel={(event) => { event.preventDefault(); closeVm(); }}
       onClose={() => { if (vmFromHash(window.location.hash)) closeVm(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) closeVm(); }}
+      onPointerDown={(event) => { pressedBackdrop.current = event.target === event.currentTarget; }}
+      onClick={(event) => { if (pressedBackdrop.current && event.target === event.currentTarget) closeVm(); }}
     >
       <div className="vm-frame">
         <header className="vm-titlebar">
@@ -109,7 +112,7 @@ export function VmWindow() {
                     href={`#${item.id}`}
                     aria-current={item.id === vm.id ? "page" : undefined}
                     style={{ "--accent": item.accent } as React.CSSProperties}
-                    onClick={(event) => { event.preventDefault(); openVm(item.id); }}
+                    onClick={(event) => openVmFromLink(event, item.id)}
                   >
                     <span className="vm-tree-dot" aria-hidden="true" />
                     <span className="vm-tree-id" aria-hidden="true">{item.vmid}</span>

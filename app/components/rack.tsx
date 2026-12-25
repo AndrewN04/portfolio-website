@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MousePointerClick } from "lucide-react";
 import { vms, type VmId } from "../lib/vms";
-import { openVm, useVmRoute } from "../lib/hooks/use-vm-route";
+import { openVmFromLink, useVmRoute } from "../lib/hooks/use-vm-route";
 import { getMotionPaused, useMotionPaused } from "../lib/motion-pref";
 import type { Quad, RackHandle } from "./rack-scene";
 
@@ -90,11 +90,7 @@ export function Rack() {
                 className="server-link"
                 style={{ "--accent": vm.accent } as React.CSSProperties}
                 aria-label={`Open ${vm.label}, VM ${vm.vmid}`}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  openVm(vm.id);
-                }}
+                onClick={(event) => openVmFromLink(event, vm.id)}
                 onPointerEnter={() => setHover(vm.id)}
                 onPointerLeave={() => setHover((current) => (current === vm.id ? null : current))}
                 onFocus={() => setHover(vm.id)}
