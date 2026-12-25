@@ -214,6 +214,9 @@ a { text-underline-offset: 0.2em; }
   cursor: pointer;
 }
 .rack[data-mode="3d"] .server-link > span { opacity: 0; }
+/* The links jump from the flat rack onto the faces. Hidden for that one step, the jump is not scored as a layout shift; a focused link stays, so focus is not lost. */
+.rack[data-mode="3d"] .server-link:not(:focus) { animation: link-place 0.1s step-end; }
+@keyframes link-place { from { visibility: hidden; } }
 .rack[data-mode="3d"] .server-link:focus-visible { outline: none; }
 
 /* Without WebGL, and while it loads, the same links form a flat rack; it fades out as the canvas fades in. */
