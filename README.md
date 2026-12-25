@@ -6,7 +6,7 @@ The site is one screen: a 3D server rack whose four servers open About, Skills, 
 
 ## Run locally
 
-Use Node.js 24 LTS and npm.
+Use Node.js 26 LTS and npm.
 
 ```powershell
 npm ci
